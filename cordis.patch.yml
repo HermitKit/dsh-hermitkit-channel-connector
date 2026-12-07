@@ -1,0 +1,12 @@
+- insert:
+    - id: hermitkit-channel
+      name: "@hermitkit/dsh-hermitkit-channel-connector"
+      config:
+        baseUrl: https://hermitkit.weixin.qq.com
+        appBaseUrl: https://hermitkit.weixin.qq.com
+        turnTimeoutMs: 360000000
+        loginTimeoutMs: 480000
+        stateDir: ""
+        botAgent: DSHHermitKit/0.3.10
+        showDebug: !!js "['1', 'true', 'yes'].includes(String(process.env.DSH_HERMITKIT_DEBUG ?? '').toLowerCase())"
+      disabled: false

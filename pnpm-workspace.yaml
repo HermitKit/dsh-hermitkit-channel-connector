@@ -1,0 +1,5 @@
+allowBuilds:
+  esbuild: set this to true or false
+  koffi: set this to true or false
+overrides:
+  zod: 4.6.7

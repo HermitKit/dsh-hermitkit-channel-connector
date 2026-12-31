@@ -3,8 +3,12 @@ import { MessageItemType, type MessageItem, type HermitKitClient, type HermitKit
 import type { AssistantBlock, TurnProgress, TurnResult } from "./dsh-adapter.js";
 import { dshClientId } from "./message-client-id.js";
 
-export interface OutboundStreamOptions {
+interface ReplyContext {
   readonly contextToken?: string;
+  readonly groupId?: string;
+}
+
+export interface OutboundStreamOptions extends ReplyContext {
   readonly sessionId?: string;
   /** `manual`: the stream never writes KV itself; items arrive via `persistItem`. */
   readonly persist?: "auto" | "manual";
@@ -12,8 +16,7 @@ export interface OutboundStreamOptions {
   readonly buffered?: NonNullable<Parameters<HermitKitClient["createStream"]>[1]>["buffered"];
 }
 
-export interface OutboundTextOptions {
-  readonly contextToken?: string;
+export interface OutboundTextOptions extends ReplyContext {
   readonly sessionId?: string;
   readonly clientId?: string;
   readonly rootId?: bigint | string;
@@ -77,7 +80,7 @@ export class OutboundTurn {
   constructor(
     private readonly client: OutboundClient,
     private readonly to: string,
-    private readonly contextToken: string | undefined,
+    private readonly reply: ReplyContext,
     private readonly sessionId: string,
     private readonly onError: (error: unknown) => void,
     private readonly cancelSession?: () => void,
@@ -116,7 +119,7 @@ export class OutboundTurn {
       for (const [clientId, item] of this.nativeItems) {
         if (!this.isCurrent()) return;
         if (this.persistedIds.has(clientId)) continue;
-        const options = { contextToken: this.contextToken, sessionId: this.sessionId, clientId,
+        const options = { ...this.reply, sessionId: this.sessionId, clientId,
           ...(this.rootId !== undefined ? { rootId: this.rootId } : {}) };
         if (this.client.sendItem) await this.client.sendItem(this.to, item, options);
         else if (item.type === MessageItemType.TEXT && item.text_item?.text) await this.client.sendText(this.to, item.text_item.text, options);
@@ -373,7 +376,7 @@ export class OutboundTurn {
   private stream(): Promise<OutboundStream> {
     if (!this.isCurrent()) return Promise.reject(new Error("HermitKit 绑定已改变，旧回复已失效。"));
     this.streamPromise ??= this.client.createStream(this.to, {
-      contextToken: this.contextToken,
+      ...this.reply,
       sessionId: this.sessionId,
       persist: "manual",
       buffered: true,
@@ -417,7 +420,7 @@ export class OutboundTurn {
       ? this.assignClientId(randomUUID(), false)
       : undefined;
     await this.client.sendText(this.to, text, {
-      contextToken: this.contextToken,
+      ...this.reply,
       sessionId: this.sessionId,
       ...(clientId ? { clientId } : {}),
       ...(this.rootId !== undefined ? { rootId: this.rootId } : {}),

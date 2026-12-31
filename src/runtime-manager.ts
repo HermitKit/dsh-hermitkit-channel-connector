@@ -402,12 +402,12 @@ export class RuntimeManager {
       botAgent: this.options.botAgent,
       sessionProvider: this.createSessionProvider(historyExporter),
     };
-    client = createHermitKitClient({ ...clientOptions, allowFrom: [binding.userId.trim()] });
+    client = createHermitKitClient(clientOptions);
     // Client construction selects the SDK state directory and canonical account id.
     identity = { ...binding, accountId: client.accountId,
       userId: binding.userId.trim() || loadHermitKitAccount(client.accountId)?.userId?.trim() || "" };
     if (identity.userId && identity.userId !== binding.userId.trim()) {
-      client = createHermitKitClient({ ...clientOptions, accountId: client.accountId, userId: identity.userId, allowFrom: [identity.userId] });
+      client = createHermitKitClient({ ...clientOptions, accountId: client.accountId, userId: identity.userId });
     }
     const runtime: RuntimeEntry = { binding, client, historyExporter, clientIdScope, phase: "starting" };
     this.runtime = runtime;
@@ -432,7 +432,7 @@ export class RuntimeManager {
       sendItem: (to, item, options) => sendMessageHermitKit({
         to, item, clientId: options.clientId, sessionId: options.sessionId, rootId: options.rootId,
         opts: { baseUrl: client.account.baseUrl, token: client.token,
-          contextToken: options.contextToken ?? client.getContextToken(to) },
+          contextToken: options.contextToken, groupId: options.groupId },
         caller: "dsh-native-fallback",
       }),
       completeTurn: (to, options) => {
@@ -445,8 +445,6 @@ export class RuntimeManager {
       await client.start({
         onMessage: (message) => {
           if (!isCurrent()) return;
-          const from = message.from.trim();
-          if (from !== identity.userId) return;
           if (message.localSessionId === undefined || message.sessionId === undefined) {
             // Messages without an explicit protocol session cannot be routed
             // safely once one account owns multiple DSH sessions.

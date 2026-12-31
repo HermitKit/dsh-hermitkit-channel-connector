@@ -11,6 +11,7 @@ describe("OutboundTurn", () => {
     await stream.end();
     await client.sendText("user", "fallback", { contextToken: "context", sessionId: "protocol-session" });
 
+    expect(JSON.stringify(client.messages)).not.toContain("contextToken");
     expect(client.messages).toEqual([
       expect.objectContaining({ kind: "stream", action: "start", sessionId: "protocol-session" }),
       expect.objectContaining({ kind: "stream", action: "result", text: "回复", end: true, sessionId: "protocol-session" }),
@@ -35,7 +36,7 @@ describe("OutboundTurn", () => {
       createStream: vi.fn(async () => stream),
       sendText: vi.fn(async () => ({ messageId: "fallback" })),
     } as unknown as HermitKitClient;
-    const outbound = new OutboundTurn(client, "user", "context", "session-1", vi.fn());
+    const outbound = new OutboundTurn(client, "user", { contextToken: "context" }, "session-1", vi.fn());
 
     outbound.push({ type: "reasoning-delta", turn: 1, step: 1, text: "分" });
     outbound.push({ type: "reasoning-delta", turn: 1, step: 1, text: "析" });
@@ -81,7 +82,7 @@ describe("OutboundTurn", () => {
         createStream: vi.fn(async () => stream),
         sendText: vi.fn(async () => ({ messageId: "fallback" })),
       } as unknown as HermitKitClient;
-      const outbound = new OutboundTurn(client, "user", undefined, "session-1", vi.fn());
+      const outbound = new OutboundTurn(client, "user", {}, "session-1", vi.fn());
       const text = "🐚".repeat(47);
       outbound.push({ type: "text-delta", turn: 1, step: 1, text });
       await vi.waitFor(() => expect(sendResult).toHaveBeenCalledWith(text));
@@ -112,7 +113,7 @@ describe("OutboundTurn", () => {
       createStream: vi.fn(async () => stream),
       sendText: vi.fn(async () => ({ messageId: "fallback" })),
     } as unknown as HermitKitClient;
-    const outbound = new OutboundTurn(client, "user", "context", "session-1", vi.fn());
+    const outbound = new OutboundTurn(client, "user", { contextToken: "context" }, "session-1", vi.fn());
 
     outbound.push({
       type: "tool-start",
@@ -166,7 +167,7 @@ describe("OutboundTurn", () => {
       sendText: vi.fn(async () => ({ messageId: "fallback" })),
     } as unknown as HermitKitClient;
     const cancelSession = vi.fn(() => { order.push("cancel"); });
-    const outbound = new OutboundTurn(client, "user", undefined, "session-1", vi.fn(), cancelSession);
+    const outbound = new OutboundTurn(client, "user", {}, "session-1", vi.fn(), cancelSession);
 
     outbound.push({
       type: "tool-start",
@@ -216,7 +217,7 @@ describe("OutboundTurn", () => {
       createStream: vi.fn(async () => stream),
       sendText: vi.fn(async () => ({ messageId: "fallback" })),
     } as unknown as HermitKitClient;
-    const outbound = new OutboundTurn(client, "user", undefined, "session-1", vi.fn());
+    const outbound = new OutboundTurn(client, "user", {}, "session-1", vi.fn());
     const result = { text: "最终回答", reason: "completed" as const, turn: 1 };
     outbound.push({ type: "reasoning-delta", turn: 1, step: 1, text: "思考" });
     outbound.push({ type: "turn-end", result });
@@ -231,7 +232,7 @@ describe("OutboundTurn", () => {
       createStream: vi.fn(),
       sendText: vi.fn(async () => ({ messageId: "plain" })),
     } as unknown as HermitKitClient;
-    const outbound = new OutboundTurn(client, "user", "token", "session-1", vi.fn());
+    const outbound = new OutboundTurn(client, "user", { contextToken: "token" }, "session-1", vi.fn());
     const result = { text: "DSH 处理消息时发生错误。", reason: "error" as const, turn: 1 };
     outbound.push({ type: "turn-end", result });
     await outbound.complete(result);

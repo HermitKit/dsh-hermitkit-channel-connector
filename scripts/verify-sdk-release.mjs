@@ -25,6 +25,10 @@ if (!/\bcompleteTurn\s*\(/.test(clientTypes)) {
   throw new Error(`${sdkName}@${sdkVersion} 缺少 completeTurn。请在 package.json 中指定支持该接口的已发布 SDK 版本。`);
 }
 
+if (!/\bgroupId\?:\s*string/.test(clientTypes) || /\b(?:getContextToken|setContextToken)\s*\(/.test(clientTypes)) {
+  throw new Error(`${sdkName}@${sdkVersion} 需要支持 groupId 透传并移除 context_token 缓存。`);
+}
+
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
 const result = spawnSync(npmCommand, ["view", `${sdkName}@${sdkVersion}`, "version"], {
   stdio: "inherit",

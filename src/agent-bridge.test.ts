@@ -53,6 +53,27 @@ function fixture(reason: TurnResult["reason"] = "completed", emitProgress = true
 beforeEach(() => { adapter.send.mockReset(); });
 
 describe("agent turn completion", () => {
+  it("keeps the group on native fallback and never borrows a previous reply token", async () => {
+    const { bridge, inbound, client } = fixture();
+    client.createStream.mockRejectedValue(new Error("stream unavailable"));
+    await bridge.handle({ ...inbound, groupId: "first" }, client);
+    await bridge.handle({ ...inbound, groupId: "second", contextToken: undefined }, client);
+    expect(client.sendItem).toHaveBeenNthCalledWith(1, "user", expect.anything(),
+      expect.objectContaining({ groupId: "first", contextToken: "context" }));
+    expect(client.sendItem).toHaveBeenNthCalledWith(2, "user", expect.anything(),
+      expect.objectContaining({ groupId: "second", contextToken: undefined }));
+  });
+
+  it("passes the original group to plain text and error replies", async () => {
+    const { bridge, inbound, client } = fixture("completed", false);
+    const msg = { ...inbound, groupId: "group" };
+    await bridge.handle(msg, client);
+    adapter.send.mockRejectedValueOnce(new Error("failure"));
+    await bridge.handle(msg, client);
+    for (const n of [1, 2]) expect(client.sendText).toHaveBeenNthCalledWith(n, "user", expect.any(String),
+      expect.objectContaining({ groupId: "group", contextToken: "context" }));
+  });
+
   it("reports completion once, after all stream delivery and persistence finish", async () => {
     const { bridge, inbound, stream, client } = fixture();
     const end = deferred();

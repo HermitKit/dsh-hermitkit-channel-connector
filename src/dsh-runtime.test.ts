@@ -621,10 +621,10 @@ describe("HermitKit with the published DSH runtime", () => {
     vi.spyOn(catalog, "listForHistorySync").mockResolvedValue([]);
     await bindings.bind({ accountId: "fixture-account", userId: "bound-user", boundAt: 1 });
     await runtime.reconcile();
-    expect(sdkFactory).toHaveBeenLastCalledWith(expect.objectContaining({ userId: "bound-user", allowFrom: ["bound-user"] }));
+    expect(sdkFactory).toHaveBeenLastCalledWith(expect.objectContaining({ userId: "bound-user" }));
     await bindings.bind({ accountId: "fixture-account", userId: "new-user", boundAt: 2 });
     await runtime.reconcile();
-    expect(sdkFactory).toHaveBeenLastCalledWith(expect.objectContaining({ userId: "new-user", allowFrom: ["new-user"] }));
+    expect(sdkFactory).toHaveBeenLastCalledWith(expect.objectContaining({ userId: "new-user" }));
     expect(sdk.client.stop).toHaveBeenCalledOnce();
     expect(sdk.client.start).toHaveBeenCalledTimes(2);
   });
@@ -638,7 +638,7 @@ describe("HermitKit with the published DSH runtime", () => {
     vi.spyOn(catalog, "listForHistorySync").mockResolvedValue([]);
     await bindings.bind({ accountId: "fixture-account", userId: "", boundAt: 1 });
     await runtime.reconcile();
-    expect(sdkFactory).toHaveBeenLastCalledWith(expect.objectContaining({ userId: "cached-user", allowFrom: ["cached-user"] }));
+    expect(sdkFactory).toHaveBeenLastCalledWith(expect.objectContaining({ userId: "cached-user" }));
     expect(sdk.client.start).toHaveBeenCalledOnce();
     expect(runtime.accountStatus().phase).toBe("online");
   });
@@ -655,20 +655,29 @@ describe("HermitKit with the published DSH runtime", () => {
     expect(sdkFactory).toHaveBeenCalledTimes(2);
     expect(sdk.client.start).toHaveBeenCalledTimes(2);
     expect(sdk.client.stop).toHaveBeenCalledOnce();
-    expect(sdkFactory).toHaveBeenLastCalledWith(expect.objectContaining({ allowFrom: ["user"] }));
+    expect(sdkFactory.mock.calls.at(-1)![0]).not.toHaveProperty("allowFrom");
   });
 
-  it("drops another sender before forwarding a routed ordinary message", async () => {
+  it("replies to the actual group sender and rejects stale deliveries after a rebind", async () => {
     const directory = await home();
-    const { catalog, bindings, runtime, model } = await harness(directory, [answer("must not execute")]);
+    const { catalog, bindings, runtime, model } = await harness(directory, [answer("group reply")]);
     const sdk = channel();
     vi.spyOn(catalog, "listForHistorySync").mockResolvedValue([]);
     await bindings.bind({ accountId: "fixture-account", userId: "user", boundAt: 1 });
     await runtime.reconcile();
     const id = await runtime.createSession(join(directory, "workspace"));
-    sdk.emit({ ...inbound("foreign prompt"), from: "other-user", localSessionId: id, sessionId: sdk.client.getSessionId(id) });
+    const message = { ...inbound("group prompt"), from: "other-user", groupId: "00042", contextToken: "group-token",
+      localSessionId: id, sessionId: sdk.client.getSessionId(id) };
+    expect(sdkFactory.mock.calls.at(-1)![0]).not.toHaveProperty("allowFrom");
+    sdk.emit(message);
+    await vi.waitFor(() => expect(sdk.client.completeTurn).toHaveBeenCalledTimes(1));
+    expect(model.requests).toHaveLength(1);
+    expect(sdk.client.createStream).toHaveBeenCalledWith("other-user", expect.objectContaining({
+      groupId: "00042", contextToken: "group-token", sessionId: message.sessionId,
+    }));
+    await bindings.bind({ accountId: "fixture-account", userId: "new-owner", boundAt: 2 });
+    sdk.emit(message);
     await new Promise(resolve => setImmediate(resolve));
-    expect(model.requests).toHaveLength(0);
-    expect(sdk.persisted).not.toHaveBeenCalled();
+    expect(model.requests).toHaveLength(1);
   });
 });

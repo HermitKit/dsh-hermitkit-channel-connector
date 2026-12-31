@@ -27,10 +27,11 @@ export class AgentBridge {
     if (localSessionId === undefined || protocolSessionId === undefined) {
       throw new Error("频道消息缺少可路由的 sessionId。");
     }
+    const reply = { contextToken: inbound.contextToken, groupId: inbound.groupId };
     const outbound = new OutboundTurn(
       client,
       inbound.from,
-      inbound.contextToken,
+      reply,
       protocolSessionId,
       this.onError,
       () => this.adapter.cancel(localSessionId),

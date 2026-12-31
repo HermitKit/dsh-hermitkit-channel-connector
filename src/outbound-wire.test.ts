@@ -81,7 +81,7 @@ async function fixture(options: { blockFirstSync?: boolean; failSync?: boolean; 
 }
 
 function makeTurn(client: HermitKitClient) {
-  const turn = new OutboundTurn(client, "user", "context", "protocol", () => {}, undefined, "scope");
+  const turn = new OutboundTurn(client, "user", { groupId: "00042", contextToken: "context" }, "protocol", () => {}, undefined, "scope");
   return {
     push(text: string) { turn.push({ type: "text-delta", turn: 1, step: 1, text }); },
     async finish(text: string) {
@@ -104,6 +104,10 @@ describe("buffered SDK transport", () => {
     expect(wire.syncs).toHaveLength(1);
     wire.release();
     await completion;
+    expect(wire.messages.length).toBeGreaterThanOrEqual(3);
+    for (const msg of wire.messages) {
+      expect(msg).toMatchObject({ group_id: "00042", to_user_id: "user", context_token: "context" });
+    }
     const data = wire.syncs.filter(sync => !sync.endSeq);
     expect(data.length).toBeLessThanOrEqual(7);
     expect(data.some(sync => sync.seqs.length > 1)).toBe(true);
@@ -150,13 +154,13 @@ describe("buffered SDK transport", () => {
       sendText: (to, text, options) => wire.client.sendText(to, text, options),
       sendItem: (to, item, options) => sendMessageHermitKit({
         to, item, clientId: options.clientId, sessionId: options.sessionId, rootId: options.rootId,
-        opts: { baseUrl: wire.client.account.baseUrl, token: "fixture", contextToken: options.contextToken },
+        opts: { baseUrl: wire.client.account.baseUrl, token: "fixture", contextToken: options.contextToken, groupId: options.groupId },
       }),
       completeTurn: () => {},
     };
     const run = async (id: string) => {
       const previousErrors = errors.length;
-      const turn = new OutboundTurn(client, "user", "context", "protocol", error => errors.push(error), undefined, "scope");
+      const turn = new OutboundTurn(client, "user", { contextToken: "context" }, "protocol", error => errors.push(error), undefined, "scope");
       turn.push({ type: "turn-start", turn: 1 });
       turn.push({ type: "reasoning-delta", turn: 1, step: 1, text: "读取目录" });
       turn.push({ type: "assistant-message", turn: 1, step: 1, messageId: `${id}-first`, text: "", blocks: [

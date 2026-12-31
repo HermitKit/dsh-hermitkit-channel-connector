@@ -514,6 +514,7 @@ function HermitKitDebugPage({ remote }: { readonly remote: DebugRemote }): React
     setError(undefined);
     setResult(undefined);
     try {
+      setContextToken("");
       const response = await remote.debugControl(sender, text, contextToken.trim() || undefined);
       if (!response.ok) throw new Error(response.error.message);
       setResult(formatDebugResult(response.value));
@@ -540,7 +541,7 @@ function HermitKitDebugPage({ remote }: { readonly remote: DebugRemote }): React
       }
       setModelSnapshot(snapshot);
       if (refreshModels) {
-        const refreshed = await remote.debugControl(sender, JSON.stringify({ action: "list_session" }), contextToken.trim() || undefined);
+        const refreshed = await remote.debugControl(sender, JSON.stringify({ action: "list_session" }));
         if (!refreshed.ok) throw new Error(`命令成功，刷新模型列表失败：${refreshed.error.message}`);
         for (const outbound of refreshed.value.outbound) {
           let reply: unknown;
@@ -630,6 +631,7 @@ function HermitKitDebugPage({ remote }: { readonly remote: DebugRemote }): React
     setMessageError(undefined);
     setMessageResult(undefined);
     try {
+      setContextToken("");
       const started = await remote.debugMessageStart(sender, protocolSessionId, text, contextToken.trim() || undefined);
       if (!started.ok) throw new Error(started.error.message);
 
@@ -714,7 +716,7 @@ function HermitKitDebugPage({ remote }: { readonly remote: DebugRemote }): React
       </label>
       <label className="dwc-debug-field">
         <span>Context Token（可选）</span>
-        <input value={contextToken} spellCheck={false} onChange={(event) => setContextToken(event.currentTarget.value)} />
+        <input type="password" autoComplete="off" value={contextToken} spellCheck={false} onChange={(event) => setContextToken(event.currentTarget.value)} />
       </label>
     </div>
     <section className="dwc-debug-model-settings">
@@ -907,7 +909,6 @@ function formatDebugResult(value: DebugControlResult): string {
       `outbound[${index}]`,
       `to: ${message.to}`,
       `session_id: ${message.sessionId}`,
-      ...(message.contextToken ? [`context_token: ${message.contextToken}`] : []),
       "text:",
       formatDebugMessageText(message.text),
     );
@@ -1026,7 +1027,6 @@ function formatMessageDebugResult(value: MessageDebugResult): string {
       `action: ${message.action}`,
       `to: ${message.to}`,
       `session_id: ${message.sessionId}`,
-      ...(message.contextToken ? [`context_token: ${message.contextToken}`] : []),
       ...(message.clientId ? [`client_id: ${message.clientId}`] : []),
       ...(message.end === undefined ? [] : [`end: ${String(message.end)}`]),
       ...(message.text === undefined ? [] : ["text:", formatDebugMessageText(message.text)]),

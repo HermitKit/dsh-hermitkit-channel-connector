@@ -29,7 +29,7 @@ function harness(scope?: string): {
   };
   const sendText = vi.fn(async () => ({ messageId: "fallback" }));
   const client: OutboundClient = { createStream: vi.fn(async () => stream), sendText, completeTurn: vi.fn() };
-  return { outbound: new OutboundTurn(client, "user", undefined, "session-1", vi.fn(), undefined, scope), persisted, sendText, client, stream };
+  return { outbound: new OutboundTurn(client, "user", {}, "session-1", vi.fn(), undefined, scope), persisted, sendText, client, stream };
 }
 
 function events(values: readonly unknown[]): SessionEvent[] {
@@ -136,7 +136,7 @@ describe("live client_ids", () => {
     const pending = new Promise<void>(resolve => { release = resolve; });
     vi.mocked(client.createStream).mockImplementationOnce(async () => { await pending; return stream; });
     let current = true;
-    const outbound = new OutboundTurn(client, "user", undefined, "session", vi.fn(), undefined, "scope", () => current);
+    const outbound = new OutboundTurn(client, "user", {}, "session", vi.fn(), undefined, "scope", () => current);
     outbound.push({ type: "text-delta", turn: 1, step: 1, text: "old" });
     await vi.waitFor(() => expect(client.createStream).toHaveBeenCalled());
     current = false; release();

@@ -1,4 +1,5 @@
 allowBuilds:
+  '@hermitkit/hermitkit-channel-sdk@https://codeload.github.com/HermitKit/hermitkit-channel-sdk/tar.gz/f3c1c74c5d866995f60ec92268f5069e37e849c5': true
   esbuild: set this to true or false
   koffi: set this to true or false
 overrides:

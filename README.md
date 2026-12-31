@@ -21,13 +21,13 @@ DeepSeek Harness（DSH）的 Channel Connector。插件使用 `@hermitkit/hermit
 - 工具调用转成 tool 节点，转发具体调用参数和结果文本；结果摘要同时包含执行命令/调用参数，单条结果超过 8000 字符时截断。
 - 流式发送失败时，通过 HTTP 补发尚未保存成功的工具结果、思考和正文，并携带原流的 `root_id`，保持同轮消息的分组；流创建失败时按无流消息发送。
 - 支持小程序设置“下次任务结束后提醒我”：整轮回复发送完成后触发提醒，普通文本和成功的流式降级也支持；取消或发送失败不会触发。
-- 同时支持多个 DSH 会话、联系人和排队中的 Agent turn；本插件当前按单用户、单频道账号设计。
+- 同时支持多个 DSH 会话、联系人和排队中的 Agent turn；一个频道账号可接收网关投递的多个发送人的消息。
 
 ## 环境要求
 
 - 插件要求 Node.js `>=22.19`，运行时还需满足所用 DSH 版本的 Node.js 要求。源码构建使用 Node.js 24 验证。
 - 可运行的 DSH `0.2.0`～`0.2.3` Web profile（含 alpha、RC 等预发布版本）；`engines.dsh` 和 DSH peer dependencies 均声明此范围，开发依赖固定为 `0.2.3-alpha.2`。已验证 `0.2.0-rc.2`、`0.2.1-rc.2`、`0.2.2-rc.5` 和 `0.2.3-alpha.2`。
-- 插件依赖 npm 上发布的 `@hermitkit/hermitkit-channel-sdk@0.1.15`。
+- 当前开发版将 SDK 固定到 [群消息适配提交](https://github.com/HermitKit/hermitkit-channel-sdk/commit/f3c1c74c5d866995f60ec92268f5069e37e849c5)，安装时需允许此 SDK 执行构建。发布插件前须切换到包含该提交的正式 npm 版本并更新锁文件。
 
 ## 安装与构建
 
@@ -86,7 +86,9 @@ pnpm dsh plugin --profile web add @hermitkit/dsh-hermitkit-channel-connector
 channel accountId + protocol sessionId → DSH localSessionId
 ```
 
-出站目标是触发该轮 Agent 请求的原消息联系人，并显式携带对应入站消息的 `contextToken` 和协议 `sessionId`，因此不同会话、联系人和并发 turn 不共享回复目标。
+插件和 SDK 接收网关投递的普通消息和控制命令，不再按绑定用户过滤发送人。请在网关限制可访问 bot、会话和控制命令的用户。绑定关系仍用于心跳、解绑和阻止旧实例继续发送。
+
+回复使用触发本轮的 `from`、`sessionId`、`groupId` 和 `contextToken`。群聊原样回传 `msg.group_id`，私聊省略。缺少 `context_token` 时不补用其他消息的值。插件和 SDK 都不缓存或持久化它。不同群需要独立对话时应使用不同的协议会话 ID。
 
 ## 自动历史同步
 

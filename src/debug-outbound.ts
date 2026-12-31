@@ -13,7 +13,7 @@ export interface DebugOutboundMessage {
   readonly action: string;
   readonly to: string;
   readonly sessionId: string;
-  readonly contextToken?: string;
+  readonly groupId?: string;
   readonly text?: string;
   readonly end?: boolean;
   /** client_id the message would be stored under (persist / text only). */
@@ -43,7 +43,7 @@ export class DebugOutboundClient implements OutboundClient {
       action: "message",
       to,
       sessionId: options?.sessionId ?? "",
-      ...(options?.contextToken ? { contextToken: options.contextToken } : {}),
+      ...(options?.groupId !== undefined ? { groupId: options.groupId } : {}),
       ...(options?.clientId ? { clientId: options.clientId } : {}),
       text,
     });
@@ -110,7 +110,7 @@ class DebugOutboundStream implements OutboundStream {
       action,
       to: this.to,
       sessionId: this.options?.sessionId ?? "",
-      ...(this.options?.contextToken ? { contextToken: this.options.contextToken } : {}),
+      ...(this.options?.groupId !== undefined ? { groupId: this.options.groupId } : {}),
       ...(text === undefined ? {} : { text }),
       ...(end === undefined ? {} : { end }),
     };
